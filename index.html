@@ -240,6 +240,8 @@
       line-height: 1.1;
     }
     .score-total { color: var(--muted); font-size: .5em; }
+    .best-score { margin: -10px 0 25px; color: var(--muted); font-weight: 700; }
+    .best-score[hidden] { display: none; }
     .score-rank { display: block; margin-top: 6px; color: var(--muted); font-size: 1.05rem; }
     .sr-only {
       position: absolute;
@@ -307,6 +309,7 @@
             <span class="score-rank" id="score-rank"></span>
           </span>
         </p>
+        <p class="best-score" id="best-score" aria-hidden="true" hidden></p>
         <button class="action" id="restart" type="button">Play again <span aria-hidden="true">↻</span></button>
       </div>
     </section>
@@ -464,6 +467,23 @@
         countFrame = requestAnimationFrame(tick);
       }
 
+      const BEST_KEY = "orbit-quiz-best-score";
+
+      // Returns { value, isNew } or null when localStorage is unavailable.
+      function updateBest() {
+        try {
+          const stored = parseInt(localStorage.getItem(BEST_KEY), 10);
+          const previous = Number.isInteger(stored) && stored >= 0 && stored <= questions.length ? stored : null;
+          if (previous === null || score > previous) {
+            localStorage.setItem(BEST_KEY, String(score));
+            return { value: score, isNew: score > 0 };
+          }
+          return { value: previous, isNew: false };
+        } catch (e) {
+          return null;
+        }
+      }
+
       function showResults() {
         quizScreen.hidden = true;
         resultScreen.hidden = false;
@@ -482,6 +502,16 @@
         document.querySelector("#final-score-text").textContent = `${result[3]} · ${score} out of ${questions.length} correct`;
         document.querySelector("#score-total").textContent = ` / ${questions.length}`;
         document.querySelector("#score-rank").textContent = result[3];
+        const best = updateBest();
+        const bestEl = document.querySelector("#best-score");
+        bestEl.hidden = best === null;
+        if (best !== null) {
+          const text = best.isNew
+            ? `New best score: ${best.value} out of ${questions.length}!`
+            : `Best score: ${best.value} out of ${questions.length}`;
+          bestEl.textContent = (best.isNew ? "🏆 " : "") + text;
+          document.querySelector("#final-score-text").textContent += `. ${text}`;
+        }
         countUp(score);
         document.querySelector("#result-title").focus();
       }
