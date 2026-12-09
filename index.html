@@ -288,7 +288,7 @@
         </div>
         <progress id="progress" value="0" max="10" aria-label="Quiz progress">0%</progress>
         <h1 id="question-title" tabindex="-1"></h1>
-        <p class="hint">Choose the best answer to continue your mission.</p>
+        <p class="hint">Choose the best answer to continue your mission. Shortcut: press A–D or 1–4 to answer, then Enter or Space to continue.</p>
         <div class="answers" id="answers" role="group" aria-labelledby="question-title"></div>
         <p class="feedback" id="feedback" aria-live="polite"></p>
         <div class="footer">
@@ -505,6 +505,17 @@
         quizScreen.hidden = false;
         renderQuestion();
         questionTitle.focus();
+      });
+
+      document.addEventListener("keydown", (event) => {
+        if (answered || event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey) return;
+        if (quizScreen.hidden || event.repeat) return;
+        const key = event.key.toUpperCase();
+        let index = letters.indexOf(key);
+        if (index === -1 && /^[1-4]$/.test(key)) index = Number(key) - 1;
+        if (index === -1 || index >= questions[questionIndex].answers.length) return;
+        event.preventDefault();
+        selectAnswer(index);
       });
 
       renderQuestion();
