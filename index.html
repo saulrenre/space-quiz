@@ -241,6 +241,22 @@
     }
     .score-total { color: var(--muted); font-size: .5em; }
     .score-rank { display: block; margin-top: 6px; color: var(--muted); font-size: 1.05rem; }
+    .slowest { margin: 0 auto 24px; color: var(--muted); line-height: 1.55; }
+    .result-actions { display: grid; justify-items: center; gap: 12px; }
+    .copy-status { margin: 12px 0 0; color: var(--muted); line-height: 1.5; }
+    .copy-fallback { margin: 12px auto 0; max-width: 430px; text-align: left; }
+    .copy-fallback label { display: block; margin-bottom: 6px; }
+    .copy-fallback textarea {
+      width: 100%;
+      min-height: 120px;
+      padding: 10px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      color: var(--text);
+      background: var(--choice);
+      font: inherit;
+    }
+    .copy-fallback textarea:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
     .sr-only {
       position: absolute;
       width: 1px;
@@ -307,7 +323,16 @@
             <span class="score-rank" id="score-rank"></span>
           </span>
         </p>
-        <button class="action" id="restart" type="button">Play again <span aria-hidden="true">↻</span></button>
+        <p class="slowest" id="slowest"></p>
+        <div class="result-actions">
+          <button class="action" id="copy-result" type="button">Copy result</button>
+          <button class="action" id="restart" type="button">Play again <span aria-hidden="true">↻</span></button>
+        </div>
+        <p class="copy-status" id="copy-status" role="status"></p>
+        <div class="copy-fallback" id="copy-fallback" hidden>
+          <label for="copy-text">Select and copy your mission report:</label>
+          <textarea id="copy-text" readonly></textarea>
+        </div>
       </div>
     </section>
   </main>
@@ -388,9 +413,16 @@
       const answersElement = document.querySelector("#answers");
       const feedback = document.querySelector("#feedback");
       const nextButton = document.querySelector("#next");
+      const copyStatus = document.querySelector("#copy-status");
+      const copyFallback = document.querySelector("#copy-fallback");
+      const copyText = document.querySelector("#copy-text");
       let questionIndex = 0;
       let score = 0;
       let answered = false;
+      let questionStarted = 0;
+      let slowest = null;
+      let report = "";
+      let copyAttempt = 0;
 
       function renderQuestion() {
         const item = questions[questionIndex];
@@ -414,12 +446,17 @@
           button.addEventListener("click", () => selectAnswer(index));
           answersElement.append(button);
         });
+        questionStarted = performance.now();
       }
 
       function selectAnswer(selectedIndex) {
         if (answered) return;
         answered = true;
         const item = questions[questionIndex];
+        const elapsed = Math.max(0, performance.now() - questionStarted);
+        if (!slowest || elapsed > slowest.elapsed) {
+          slowest = { question: item.question, elapsed };
+        }
         const isCorrect = selectedIndex === item.correct;
         const buttons = [...answersElement.querySelectorAll(".answer")];
 
@@ -479,12 +516,34 @@
         document.querySelector("#reaction").textContent = result[0];
         document.querySelector("#result-title").textContent = result[1];
         document.querySelector("#result-copy").textContent = result[2];
-        document.querySelector("#final-score-text").textContent = `${result[3]} · ${score} out of ${questions.length} correct`;
         document.querySelector("#score-total").textContent = ` / ${questions.length}`;
-        document.querySelector("#score-rank").textContent = result[3];
+        const percentage = Math.round(ratio * 100);
+        document.querySelector("#score-rank").textContent = `${result[3]} · ${percentage}%`;
+        document.querySelector("#final-score-text").textContent = `${result[3]} · ${score} out of ${questions.length} correct · ${percentage}%`;
+        const slowestText = `${slowest.question} (${(slowest.elapsed / 1000).toFixed(1)} seconds)`;
+        document.querySelector("#slowest").textContent = `Slowest question: ${slowestText}`;
+        report = `Orbit Quiz mission report\nScore: ${score}/${questions.length} (${percentage}%)\nRank: ${result[3]}\nSlowest question: ${slowestText}`;
         countUp(score);
         document.querySelector("#result-title").focus();
       }
+
+      document.querySelector("#copy-result").addEventListener("click", async () => {
+        const attempt = ++copyAttempt;
+        copyStatus.textContent = "";
+        copyFallback.hidden = true;
+        try {
+          if (!navigator.clipboard || !navigator.clipboard.writeText) throw new Error("Clipboard unavailable");
+          await navigator.clipboard.writeText(report);
+          if (attempt === copyAttempt) copyStatus.textContent = "Mission report copied.";
+        } catch {
+          if (attempt !== copyAttempt) return;
+          copyText.value = report;
+          copyFallback.hidden = false;
+          copyStatus.textContent = "Could not copy automatically. Select and copy the report below.";
+          copyText.focus();
+          copyText.select();
+        }
+      });
 
       nextButton.addEventListener("click", () => {
         if (!answered) return;
@@ -500,6 +559,13 @@
       document.querySelector("#restart").addEventListener("click", () => {
         questionIndex = 0;
         score = 0;
+        slowest = null;
+        report = "";
+        copyAttempt += 1;
+        copyStatus.textContent = "";
+        copyFallback.hidden = true;
+        copyText.value = "";
+        cancelAnimationFrame(countFrame);
         scoreDisplay.textContent = "⭐ Score: 0";
         resultScreen.hidden = true;
         quizScreen.hidden = false;
