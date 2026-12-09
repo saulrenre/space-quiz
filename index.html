@@ -240,6 +240,8 @@
       line-height: 1.1;
     }
     .score-total { color: var(--muted); font-size: .5em; }
+    .best-score { margin: -10px 0 25px; color: var(--muted); font-weight: 700; }
+    .best-score[hidden] { display: none; }
     .score-rank { display: block; margin-top: 6px; color: var(--muted); font-size: 1.05rem; }
     .slowest { margin: 0 auto 24px; color: var(--muted); line-height: 1.55; }
     .result-actions { display: grid; justify-items: center; gap: 12px; }
@@ -304,7 +306,7 @@
         </div>
         <progress id="progress" value="0" max="10" aria-label="Quiz progress">0%</progress>
         <h1 id="question-title" tabindex="-1"></h1>
-        <p class="hint">Choose the best answer to continue your mission.</p>
+        <p class="hint">Choose the best answer to continue your mission. Shortcut: press A–D or 1–4 to answer, then Enter or Space to continue.</p>
         <div class="answers" id="answers" role="group" aria-labelledby="question-title"></div>
         <p class="feedback" id="feedback" aria-live="polite"></p>
         <div class="footer">
@@ -323,6 +325,7 @@
             <span class="score-rank" id="score-rank"></span>
           </span>
         </p>
+        <p class="best-score" id="best-score" aria-hidden="true" hidden></p>
         <p class="slowest" id="slowest"></p>
         <div class="result-actions">
           <button class="action" id="copy-result" type="button">Copy result</button>
@@ -501,6 +504,23 @@
         countFrame = requestAnimationFrame(tick);
       }
 
+      const BEST_KEY = "orbit-quiz-best-score";
+
+      // Returns { value, isNew } or null when localStorage is unavailable.
+      function updateBest() {
+        try {
+          const stored = parseInt(localStorage.getItem(BEST_KEY), 10);
+          const previous = Number.isInteger(stored) && stored >= 0 && stored <= questions.length ? stored : null;
+          if (previous === null || score > previous) {
+            localStorage.setItem(BEST_KEY, String(score));
+            return { value: score, isNew: score > 0 };
+          }
+          return { value: previous, isNew: false };
+        } catch (e) {
+          return null;
+        }
+      }
+
       function showResults() {
         quizScreen.hidden = true;
         resultScreen.hidden = false;
@@ -523,6 +543,16 @@
         const slowestText = `${slowest.question} (${(slowest.elapsed / 1000).toFixed(1)} seconds)`;
         document.querySelector("#slowest").textContent = `Slowest question: ${slowestText}`;
         report = `Orbit Quiz mission report\nScore: ${score}/${questions.length} (${percentage}%)\nRank: ${result[3]}\nSlowest question: ${slowestText}`;
+        const best = updateBest();
+        const bestEl = document.querySelector("#best-score");
+        bestEl.hidden = best === null;
+        if (best !== null) {
+          const text = best.isNew
+            ? `New best score: ${best.value} out of ${questions.length}!`
+            : `Best score: ${best.value} out of ${questions.length}`;
+          bestEl.textContent = (best.isNew ? "🏆 " : "") + text;
+          document.querySelector("#final-score-text").textContent += `. ${text}`;
+        }
         countUp(score);
         document.querySelector("#result-title").focus();
       }
@@ -571,6 +601,17 @@
         quizScreen.hidden = false;
         renderQuestion();
         questionTitle.focus();
+      });
+
+      document.addEventListener("keydown", (event) => {
+        if (answered || event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey) return;
+        if (quizScreen.hidden || event.repeat) return;
+        const key = event.key.toUpperCase();
+        let index = letters.indexOf(key);
+        if (index === -1 && /^[1-4]$/.test(key)) index = Number(key) - 1;
+        if (index === -1 || index >= questions[questionIndex].answers.length) return;
+        event.preventDefault();
+        selectAnswer(index);
       });
 
       renderQuestion();
