@@ -1,0 +1,514 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10172b">
+  <title>Orbit Quiz — Space Exploration</title>
+  <style>
+    :root {
+      color-scheme: dark light;
+      --page: #10172b;
+      --card: rgba(25, 34, 59, .92);
+      --text: #f5f6ff;
+      --muted: #b6bfd9;
+      --line: #394665;
+      --accent: #a99bff;
+      --accent-strong: #8170ef;
+      --choice: #202b49;
+      --correct: #50d890;
+      --incorrect: #ff6b79;
+      --shadow: 0 24px 70px rgba(0, 0, 0, .3);
+    }
+
+    @media (prefers-color-scheme: light) {
+      :root {
+        --page: #f1f3ff;
+        --card: rgba(255, 255, 255, .94);
+        --text: #202442;
+        --muted: #626b89;
+        --line: #d7dced;
+        --accent: #6654d9;
+        --accent-strong: #5140c0;
+        --choice: #f4f5fc;
+        --shadow: 0 24px 70px rgba(56, 61, 110, .14);
+      }
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      min-height: 100vh;
+      margin: 0;
+      display: grid;
+      place-items: center;
+      padding: 28px 18px;
+      color: var(--text);
+      background:
+        radial-gradient(ellipse at 18% 12%, rgba(116, 95, 220, .22), transparent 34%),
+        radial-gradient(ellipse at 88% 82%, rgba(69, 156, 205, .17), transparent 35%),
+        var(--page);
+      font-family: ui-rounded, "Avenir Next", Avenir, system-ui, sans-serif;
+      transition: background-color .25s, color .25s;
+    }
+
+    .quiz { width: min(100%, 660px); }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 20px;
+      color: var(--muted);
+      font-size: .82rem;
+      font-weight: 750;
+      letter-spacing: .16em;
+      text-transform: uppercase;
+    }
+
+    .brand-mark { font-size: 1.35rem; }
+
+    .card {
+      overflow: hidden;
+      padding: clamp(24px, 6vw, 42px);
+      border: 1px solid var(--line);
+      border-radius: 26px;
+      background: var(--card);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(14px);
+    }
+
+    .topline {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 12px;
+      color: var(--muted);
+      font-size: .9rem;
+      font-weight: 700;
+    }
+
+    .score {
+      padding: 8px 12px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      color: var(--text);
+      white-space: nowrap;
+    }
+
+    progress {
+      display: block;
+      width: 100%;
+      height: 9px;
+      margin: 0 0 30px;
+      overflow: hidden;
+      border: 0;
+      border-radius: 99px;
+      background: var(--choice);
+      appearance: none;
+    }
+
+    progress::-webkit-progress-bar { background: var(--choice); border-radius: 99px; }
+    progress::-webkit-progress-value {
+      border-radius: 99px;
+      background: linear-gradient(90deg, #70d8dc, var(--accent));
+      transition: width .45s ease;
+    }
+    progress::-moz-progress-bar {
+      border-radius: 99px;
+      background: linear-gradient(90deg, #70d8dc, var(--accent));
+    }
+
+    h1 {
+      margin: 0 0 10px;
+      font-size: clamp(1.65rem, 5vw, 2.2rem);
+      letter-spacing: -.035em;
+      line-height: 1.16;
+    }
+
+    .hint { margin: 0 0 24px; color: var(--muted); line-height: 1.55; }
+    .answers { display: grid; gap: 11px; }
+
+    .answer {
+      width: 100%;
+      min-height: 56px;
+      display: flex;
+      align-items: center;
+      gap: 13px;
+      padding: 12px 15px;
+      border: 1px solid var(--line);
+      border-radius: 15px;
+      color: var(--text);
+      background: var(--choice);
+      font: inherit;
+      font-weight: 650;
+      text-align: left;
+      cursor: pointer;
+      transition: border-color .16s, background-color .16s, transform .16s;
+    }
+
+    .answer:not(:disabled):hover {
+      border-color: var(--accent);
+      transform: translateY(-2px);
+    }
+
+    .answer:focus-visible, .action:focus-visible {
+      outline: 3px solid var(--accent);
+      outline-offset: 3px;
+    }
+
+    .answer:disabled { cursor: default; }
+    .answer.correct {
+      border-color: var(--correct);
+      background: color-mix(in srgb, var(--correct) 17%, var(--choice));
+      animation: pop .35s ease both;
+    }
+    .answer.wrong {
+      border-color: var(--incorrect);
+      background: color-mix(in srgb, var(--incorrect) 16%, var(--choice));
+      animation: shake .36s ease both;
+    }
+    .answer.reveal {
+      border-color: var(--correct);
+      background: color-mix(in srgb, var(--correct) 11%, var(--choice));
+    }
+
+    .letter {
+      width: 30px;
+      height: 30px;
+      flex: 0 0 30px;
+      display: grid;
+      place-items: center;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      color: var(--muted);
+      font-size: .82rem;
+    }
+
+    .feedback {
+      min-height: 28px;
+      margin: 15px 0 0;
+      color: var(--muted);
+      font-weight: 700;
+      line-height: 1.5;
+    }
+    .feedback.good { color: var(--correct); }
+    .feedback.bad { color: var(--incorrect); }
+
+    .footer {
+      min-height: 54px;
+      display: flex;
+      align-items: end;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 20px;
+    }
+
+    .keyboard-note { color: var(--muted); font-size: .78rem; }
+
+    .action {
+      min-height: 48px;
+      padding: 0 21px;
+      border: 0;
+      border-radius: 13px;
+      color: #fff;
+      background: var(--accent-strong);
+      font: inherit;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform .16s, filter .16s;
+    }
+    .action:hover { filter: brightness(1.1); transform: translateY(-1px); }
+
+    .result { padding: 14px 0 6px; text-align: center; }
+    .reaction {
+      margin: 0 0 15px;
+      font-size: clamp(8rem, 36vw, 12rem);
+      line-height: 1;
+      animation: arrive .9s cubic-bezier(.2, 1.4, .4, 1) both;
+    }
+    .result h1 { margin-bottom: 13px; }
+    .result-copy { max-width: 430px; margin: 0 auto 26px; color: var(--muted); line-height: 1.65; }
+    .result-score { margin-bottom: 25px; font-weight: 800; }
+    .score-figure {
+      display: block;
+      font-size: clamp(3rem, 12vw, 4.5rem);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -.03em;
+      line-height: 1.1;
+    }
+    .score-total { color: var(--muted); font-size: .5em; }
+    .score-rank { display: block; margin-top: 6px; color: var(--muted); font-size: 1.05rem; }
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+    }
+    .result .action { width: min(100%, 240px); }
+    [hidden] { display: none !important; }
+
+    @keyframes pop {
+      0% { transform: scale(.97); }
+      55% { transform: scale(1.025); }
+      100% { transform: scale(1); }
+    }
+    @keyframes arrive {
+      0% { opacity: 0; transform: scale(.2) rotate(-14deg); }
+      100% { opacity: 1; transform: scale(1) rotate(0); }
+    }
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-6px); }
+      40%, 80% { transform: translateX(6px); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        scroll-behavior: auto !important;
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="quiz">
+    <div class="brand" aria-label="Orbit Quiz"><span class="brand-mark" aria-hidden="true">🪐</span> Orbit Quiz</div>
+    <section class="card" aria-labelledby="question-title">
+      <div id="quiz-screen">
+        <div class="topline">
+          <span id="question-number">Question 1 of 10</span>
+          <span class="score" id="score" aria-live="polite">⭐ Score: 0</span>
+        </div>
+        <progress id="progress" value="0" max="10" aria-label="Quiz progress">0%</progress>
+        <h1 id="question-title" tabindex="-1"></h1>
+        <p class="hint">Choose the best answer to continue your mission.</p>
+        <div class="answers" id="answers" role="group" aria-labelledby="question-title"></div>
+        <p class="feedback" id="feedback" aria-live="polite"></p>
+        <div class="footer">
+          <span class="keyboard-note">Tip: use Tab and Enter to choose</span>
+          <button class="action" id="next" type="button" hidden>Next question <span aria-hidden="true">→</span></button>
+        </div>
+      </div>
+      <div class="result" id="result-screen" hidden>
+        <p class="reaction" id="reaction" aria-hidden="true"></p>
+        <h1 id="result-title" tabindex="-1"></h1>
+        <p class="result-copy" id="result-copy"></p>
+        <p class="result-score" id="final-score">
+          <span class="sr-only" id="final-score-text"></span>
+          <span aria-hidden="true">
+            <span class="score-figure"><span id="score-number">0</span><span class="score-total" id="score-total"></span></span>
+            <span class="score-rank" id="score-rank"></span>
+          </span>
+        </p>
+        <button class="action" id="restart" type="button">Play again <span aria-hidden="true">↻</span></button>
+      </div>
+    </section>
+  </main>
+  <script>
+    (() => {
+      "use strict";
+
+      const questions = [
+        {
+          question: "Which planet is known as the Red Planet?",
+          answers: ["Venus", "Mars", "Jupiter", "Mercury"],
+          correct: 1,
+          fact: "Mars looks red because iron-rich dust covers much of its surface."
+        },
+        {
+          question: "What is the name of the galaxy that contains our Solar System?",
+          answers: ["Andromeda", "Whirlpool Galaxy", "The Milky Way", "Sombrero Galaxy"],
+          correct: 2,
+          fact: "Our Solar System lives in the Milky Way, a barred spiral galaxy."
+        },
+        {
+          question: "Which was the first human-made object to reach space?",
+          answers: ["Sputnik 1", "V-2 rocket", "Apollo 11", "Explorer 1"],
+          correct: 1,
+          fact: "A German V-2 rocket crossed the 100 km boundary of space in 1944."
+        },
+        {
+          question: "What is the largest planet in our Solar System?",
+          answers: ["Saturn", "Neptune", "Earth", "Jupiter"],
+          correct: 3,
+          fact: "Jupiter is so large that more than 1,300 Earths could fit inside it."
+        },
+        {
+          question: "Which planet has the most prominent ring system?",
+          answers: ["Saturn", "Mars", "Uranus", "Venus"],
+          correct: 0,
+          fact: "Saturn's spectacular rings are made mostly of ice and rocky debris."
+        },
+        {
+          question: "What was the name of the first human to walk on the Moon?",
+          answers: ["Buzz Aldrin", "Yuri Gagarin", "Neil Armstrong", "John Glenn"],
+          correct: 2,
+          fact: "Neil Armstrong stepped onto the lunar surface on July 20, 1969."
+        },
+        {
+          question: "What is a light-year a measurement of?",
+          answers: ["Time", "Distance", "Brightness", "Speed"],
+          correct: 1,
+          fact: "A light-year is how far light travels in one year: about 9.46 trillion km."
+        },
+        {
+          question: "Which is the closest star to Earth?",
+          answers: ["Sirius", "Proxima Centauri", "The Sun", "Alpha Centauri A"],
+          correct: 2,
+          fact: "The Sun is our closest star, about 150 million km away."
+        },
+        {
+          question: "What is the name of NASA's space telescope launched in 2021?",
+          answers: ["Hubble Space Telescope", "Kepler Space Telescope", "Chandra Observatory", "James Webb Space Telescope"],
+          correct: 3,
+          fact: "The James Webb Space Telescope observes the universe in infrared light."
+        },
+        {
+          question: "Which planet rotates on its side?",
+          answers: ["Uranus", "Mercury", "Earth", "Jupiter"],
+          correct: 0,
+          fact: "Uranus is tilted about 98 degrees, making it appear to roll around the Sun."
+        }
+      ];
+
+      const letters = ["A", "B", "C", "D"];
+      const quizScreen = document.querySelector("#quiz-screen");
+      const resultScreen = document.querySelector("#result-screen");
+      const questionTitle = document.querySelector("#question-title");
+      const questionNumber = document.querySelector("#question-number");
+      const progress = document.querySelector("#progress");
+      const scoreDisplay = document.querySelector("#score");
+      const answersElement = document.querySelector("#answers");
+      const feedback = document.querySelector("#feedback");
+      const nextButton = document.querySelector("#next");
+      let questionIndex = 0;
+      let score = 0;
+      let answered = false;
+
+      function renderQuestion() {
+        const item = questions[questionIndex];
+        answered = false;
+        questionNumber.textContent = `Question ${questionIndex + 1} of ${questions.length}`;
+        progress.value = questionIndex;
+        progress.setAttribute("aria-valuetext", `Question ${questionIndex + 1} of ${questions.length}`);
+        questionTitle.textContent = item.question;
+        feedback.textContent = "";
+        feedback.className = "feedback";
+        nextButton.hidden = true;
+        nextButton.textContent = questionIndex === questions.length - 1 ? "See results" : "Next question →";
+        answersElement.replaceChildren();
+
+        item.answers.forEach((answer, index) => {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "answer";
+          button.dataset.index = String(index);
+          button.innerHTML = `<span class="letter" aria-hidden="true">${letters[index]}</span><span>${answer}</span>`;
+          button.addEventListener("click", () => selectAnswer(index));
+          answersElement.append(button);
+        });
+      }
+
+      function selectAnswer(selectedIndex) {
+        if (answered) return;
+        answered = true;
+        const item = questions[questionIndex];
+        const isCorrect = selectedIndex === item.correct;
+        const buttons = [...answersElement.querySelectorAll(".answer")];
+
+        buttons.forEach((button, index) => {
+          button.disabled = true;
+          if (index === item.correct) button.classList.add(index === selectedIndex ? "correct" : "reveal");
+          if (index === selectedIndex && !isCorrect) button.classList.add("wrong");
+        });
+
+        if (isCorrect) {
+          score += 1;
+          scoreDisplay.textContent = `⭐ Score: ${score}`;
+          feedback.textContent = `Correct! ${item.fact}`;
+          feedback.classList.add("good");
+        } else {
+          feedback.textContent = `Not quite — the answer is ${item.answers[item.correct]}. ${item.fact}`;
+          feedback.classList.add("bad");
+        }
+        progress.value = questionIndex + 1;
+        nextButton.hidden = false;
+        nextButton.focus();
+      }
+
+      let countFrame = 0;
+
+      function countUp(target) {
+        const number = document.querySelector("#score-number");
+        cancelAnimationFrame(countFrame);
+        if (target === 0 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+          number.textContent = String(target);
+          return;
+        }
+        const duration = 400 + target * 160;
+        const delay = 500;
+        const start = performance.now() + delay;
+        number.textContent = "0";
+        const tick = (now) => {
+          const t = Math.min(Math.max((now - start) / duration, 0), 1);
+          number.textContent = String(Math.round(target * (1 - Math.pow(1 - t, 3))));
+          if (t < 1) countFrame = requestAnimationFrame(tick);
+        };
+        countFrame = requestAnimationFrame(tick);
+      }
+
+      function showResults() {
+        quizScreen.hidden = true;
+        resultScreen.hidden = false;
+        progress.value = questions.length;
+        const ratio = score / questions.length;
+        const result = ratio === 1
+          ? ["🚀", "Perfect orbit!", "Every answer was right. You're ready to lead the next mission!", "Mission legend"]
+          : ratio >= .7
+            ? ["🌟", "Stellar work!", "You know your way around the cosmos. Keep exploring!", "Space explorer"]
+            : ratio >= .4
+              ? ["🪐", "Nice journey!", "You made it through the asteroid field. There's always more to discover!", "Curious traveler"]
+              : ["🌙", "Keep looking up!", "Every great explorer starts somewhere. Take another trip through the stars!", "Rookie astronaut"];
+        document.querySelector("#reaction").textContent = result[0];
+        document.querySelector("#result-title").textContent = result[1];
+        document.querySelector("#result-copy").textContent = result[2];
+        document.querySelector("#final-score-text").textContent = `${result[3]} · ${score} out of ${questions.length} correct`;
+        document.querySelector("#score-total").textContent = ` / ${questions.length}`;
+        document.querySelector("#score-rank").textContent = result[3];
+        countUp(score);
+        document.querySelector("#result-title").focus();
+      }
+
+      nextButton.addEventListener("click", () => {
+        if (!answered) return;
+        if (questionIndex === questions.length - 1) {
+          showResults();
+          return;
+        }
+        questionIndex += 1;
+        renderQuestion();
+        questionTitle.focus();
+      });
+
+      document.querySelector("#restart").addEventListener("click", () => {
+        questionIndex = 0;
+        score = 0;
+        scoreDisplay.textContent = "⭐ Score: 0";
+        resultScreen.hidden = true;
+        quizScreen.hidden = false;
+        renderQuestion();
+        questionTitle.focus();
+      });
+
+      renderQuestion();
+    })();
+  </script>
+</body>
+</html>
